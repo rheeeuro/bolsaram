@@ -29,7 +29,7 @@ import { cn } from "@/lib/cn";
  * 네 묶음으로 가른다. 자주 여는 것(이름·동료)이 앞이고 되돌리기 어려운 것이 맨 뒤다.
  *
  *   개요     사진·이름·설명
- *   주선자   구성원 목록 · 초대 코드 · 모임장 넘기기 · 내보내기
+ *   주선자   구성원 목록(등록·활성 멤버 수) · 초대 코드 · 모임장 넘기기 · 내보내기
  *   알림     이 방의 채팅을 텔레그램으로도 받을지 (사람마다 따로)
  *   모임 정리  모임 나가기 · 모임 폐쇄
  *
@@ -44,6 +44,9 @@ type Admin = {
   isOwner: boolean;
   /** 프로필 사진의 단기 signed URL. 없으면 이름의 앞글자를 그린다. */
   avatarUrl: string | null;
+  /** 이 모임에 등록한 프로필 수(비활성 포함)와 그중 활성인 수. */
+  profileCount: number;
+  activeProfileCount: number;
 };
 export type Group = {
   groupId: string;
@@ -306,6 +309,11 @@ function AdminRow({ group, admin, isMe }: { group: Group; admin: Admin; isMe: bo
             {isMe ? (
               <span className="ml-1.5 text-[11.5px] text-[var(--surface-text-muted)]">나</span>
             ) : null}
+            <span className="mt-0.5 block text-[11.5px] tabular-nums text-[var(--surface-text-muted)]">
+              {admin.profileCount > 0
+                ? `등록 ${admin.profileCount}명 · 활성 ${admin.activeProfileCount}명`
+                : "등록한 멤버 없음"}
+            </span>
           </span>
         </span>
 

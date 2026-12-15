@@ -449,6 +449,10 @@ export type GroupSummary = {
     displayName: string | null;
     isOwner: boolean;
     avatarKey: string | null;
+    /** 이 주선자가 이 모임에 등록한 프로필 수. 비활성도 센다. */
+    profileCount: number;
+    /** 그중 활성인 수. */
+    activeProfileCount: number;
   }[];
   /** 이 방의 채팅 텔레그램 알림(0068). 사람마다 따로 고르고, 기본은 멘션만이다. */
   chatNotify: GroupChatNotifyMode;
@@ -504,9 +508,18 @@ export async function readMyGroups(userId: string): Promise<GroupSummary[]> {
       display_name: string | null;
       is_owner: boolean;
       avatar_key: string | null;
+      profile_count: number;
+      active_profile_count: number;
     }>(
-      `SELECT ga.group_id, ga.user_id, u.display_name, ga.is_owner, u.avatar_key
-         FROM group_admins ga JOIN users u ON u.id = ga.user_id
+      `SELECT ga.group_id, ga.user_id, u.display_name, ga.is_owner, u.avatar_key,
+              counted.profile_count, counted.active_profile_count
+         FROM group_admins ga
+         JOIN users u ON u.id = ga.user_id
+        CROSS JOIN LATERAL (
+              SELECT count(*)::int AS profile_count,
+                     (count(*) FILTER (WHERE p.status = 'ACTIVE'))::int AS active_profile_count
+                FROM profiles p
+               WHERE p.group_id = ga.group_id AND p.created_by = ga.user_id) counted
         WHERE ga.group_id = ANY($1) ORDER BY ga.added_at`,
       [groups.rows.map((g) => g.group_id)],
     );
@@ -530,6 +543,8 @@ export async function readMyGroups(userId: string): Promise<GroupSummary[]> {
           displayName: a.display_name,
           isOwner: a.is_owner,
           avatarKey: a.avatar_key,
+          profileCount: a.profile_count,
+          activeProfileCount: a.active_profile_count,
         })),
     }));
   });

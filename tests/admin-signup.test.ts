@@ -698,6 +698,33 @@ describe("모임 정보", () => {
     expect(await readGroup(owner.userId)).toMatchObject({ isOwner: true });
     expect(await readGroup(invited.userId)).toMatchObject({ isOwner: false });
   });
+
+  it("주선자마다 이 모임에 등록한 수와 활성 수를 센다", async () => {
+    const owner = await newAdmin("집계모임장");
+    const { groupId } = await createGroupForAdmin({
+      userId: owner.userId,
+      name: `${TAG}-집계모임`,
+    });
+    const colleague = await addColleague(owner, groupId, "집계동료");
+    const idle = await addColleague(owner, groupId, "집계빈손");
+
+    await seedProfile({ groupId, createdBy: owner.userId, name: "집계1" });
+    const inactive = await seedProfile({ groupId, createdBy: owner.userId, name: "집계2" });
+    await seedProfile({ groupId, createdBy: colleague.userId, name: "집계3" });
+    // 전체공개에 올린 것은 이 모임의 수에 들어가지 않는다.
+    await seedProfile({ groupId: null, createdBy: colleague.userId, name: "집계4" });
+    await withOwner((sql) =>
+      sql.query(`UPDATE profiles SET status = 'INACTIVE' WHERE id = $1`, [inactive]),
+    );
+
+    const group = await readGroup(owner.userId, groupId);
+    const counts = new Map(
+      group?.admins.map((a) => [a.userId, [a.profileCount, a.activeProfileCount]]),
+    );
+    expect(counts.get(owner.userId)).toEqual([2, 1]);
+    expect(counts.get(colleague.userId)).toEqual([1, 1]);
+    expect(counts.get(idle.userId)).toEqual([0, 0]);
+  });
 });
 
 describe("모임 나가기", () => {
