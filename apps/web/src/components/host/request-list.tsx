@@ -496,6 +496,7 @@ function PartyCard({ party }: { party: Party }) {
         <PhotoZoom
           photos={[{ id: party.id, url: party.imageUrl }]}
           profileId={party.id}
+          hostView
           label={`${party.code} 사진 크게 보기`}
           className="shrink-0"
         >

@@ -139,6 +139,7 @@ function ProfileCard({ item }: { item: HostProfileCardItem }) {
         <PhotoZoom
           photos={[{ id: item.id, url: item.imageUrl }]}
           profileId={item.id}
+          hostView
           label={`${item.name ?? item.code} 사진 크게 보기`}
           className="w-full"
         >

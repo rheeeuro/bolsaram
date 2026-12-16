@@ -245,6 +245,7 @@ API 는 권한 경계를 경로에 드러내려고 `/api/admin/*` 을 유지한�
 | `/api/match-requests/[id]/[action]`       | POST                | 당사자            | accept · reject · cancel             |
 | `/api/admin/profiles`                     | GET                 | 주선자            | 목록 조건에 맞는 사람 수 (조건 시트의 「N명 보기」) |
 | `/api/admin/profiles/list`                | GET                 | 주선자            | 프로필 목록 다음 페이지 (무한 스크롤, `cursor`·`view`) |
+| `/api/admin/profiles/[id]/images`         | GET                 | 주선자            | 주선자 목록의 크게 보기용 사진 전체 (대행 중에도 주선자 범위) |
 | `/api/admin/match-requests/[id]/[action]` | POST                | 주선자            | 당사자 대신 accept · reject · cancel · close |
 | `/api/admin/me`                           | PATCH               | 주선자            | 내 표시 이름 바꾸기                  |
 | `/api/admin/me/avatar`                    | POST / DELETE       | 주선자            | 내 프로필 사진 올리기(슬롯·확정) / 지우기 |

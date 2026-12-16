@@ -239,6 +239,7 @@ export function Thumb({
     <PhotoZoom
       photos={[{ id: url, url }]}
       profileId={profileId}
+      hostView
       label={label}
       className="shrink-0"
     >
