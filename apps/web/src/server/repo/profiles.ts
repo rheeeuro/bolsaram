@@ -658,6 +658,9 @@ function adminProfileWhere(
 
   if (query.status?.length) clauses.push(`p.status = ANY(${push(query.status)})`);
   if (query.gender) clauses.push(`p.gender = ${push(query.gender)}`);
+  // 고칠 수 있는지가 아니라 등록한 사람으로 가른다 — 관리자는 모든 프로필을 고칠 수 있어
+  // `app_can_edit_profile` 로는 「내가 등록한 분」이 갈리지 않는다.
+  if (query.mine) clauses.push(`p.created_by = app_current_user_id()`);
   // 나이·키·지역·직업군·태그는 멤버 탐색과 같은 절이다.
   clauses.push(...buildAttributeClauses(query, new Date().getFullYear(), push));
   if (query.q) {

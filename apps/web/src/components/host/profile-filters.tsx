@@ -33,13 +33,13 @@ const SHEET_KEYS = [
 ] as const;
 
 /** 시트 밖에서 고르는 조건. 시트의 「N명 보기」에도 함께 걸려야 숫자가 맞는다. */
-const BAR_KEYS = ["q", "status", "gender"] as const;
+const BAR_KEYS = ["q", "status", "gender", "mine"] as const;
 
 /**
  * 프로필 목록 필터.
  *
  * 카카오톡방에서 가장 오래 걸리던 일 — 「여자, 93~96년생, 165 이상」을 스크롤로
- * 찾는 것 — 을 여기서 끝낸다. 자주 바꾸는 성별·상태는 바에서 한 번에 누르고,
+ * 찾는 것 — 을 여기서 끝낸다. 자주 바꾸는 성별·상태·내가 등록한 분은 바에서 한 번에 누르고,
  * 나이·키·지역·직업군은 멤버 화면과 같은 조건 시트에서 고른다. 걸린 조건은 목록 위에
  * 칩으로 남아 하나씩 지운다.
  *
@@ -99,6 +99,7 @@ export function HostProfileFilters({ statuses }: { statuses: readonly ProfileSta
 
   const status = params.get("status") ?? "";
   const gender = params.get("gender") ?? "";
+  const mine = params.get("mine") === "1";
   const sheetCount = activeFilterCount(filters);
   const anyCondition =
     sheetCount > 0 || BAR_KEYS.some((key) => (params.get(key) ?? "").length > 0);
@@ -145,6 +146,21 @@ export function HostProfileFilters({ statuses }: { statuses: readonly ProfileSta
           ]}
           onChange={(value) => apply({ status: value })}
         />
+
+        <button
+          type="button"
+          aria-pressed={mine}
+          onClick={() => apply({ mine: mine ? "" : "1" })}
+          className={cn(
+            "h-9 rounded-full border px-3.5 text-[13px] transition-colors",
+            "duration-[var(--duration-quick)]",
+            mine
+              ? "border-[var(--color-rose-600)] bg-[var(--color-rose-600)] text-white"
+              : "border-[var(--surface-border)] bg-[var(--surface-card)] text-[var(--surface-text)] hover:border-[var(--color-rose-300)]",
+          )}
+        >
+          내가 등록한 분
+        </button>
 
         <button
           type="button"

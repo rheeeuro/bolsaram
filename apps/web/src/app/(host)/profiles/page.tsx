@@ -31,6 +31,13 @@ export default async function HostProfilesPage({
     ([key, value]) => key !== "view" && key !== "cursor" && typeof value === "string" && value !== "",
   );
 
+  // 「내가 등록한 분」만 걸었는데 비었으면 넓힐 조건이 없다 — 할 일은 가져오기다.
+  const onlyMine =
+    query.mine &&
+    Object.entries(raw).every(
+      ([key, value]) => ["mine", "view", "cursor"].includes(key) || value === "",
+    );
+
   // 첫 화면은 늘 처음부터 그린다. 다음 페이지는 스크롤이 끝에 닿을 때 목록이 이어 붙인다 —
   // 옛 주소에 남은 커서는 쓰지 않는다.
   const page = await withRls(rlsContextOf(viewer), (sql) =>
@@ -99,7 +106,7 @@ export default async function HostProfilesPage({
 
       {page.items.length === 0 ? (
         <Panel className="mt-5">
-          {filtered ? (
+          {filtered && !onlyMine ? (
             <p className="py-12 text-center text-[13.5px] text-[var(--surface-text-muted)]">
               조건에 맞는 프로필이 없습니다. 조건을 넓혀 보세요.
             </p>
@@ -107,7 +114,9 @@ export default async function HostProfilesPage({
             // 조건 없이 비어 있으면 이 방에 아직 아무도 없는 것이다 — 할 일은 가져오기다.
             <div className="flex flex-col items-center gap-3 py-12 text-center">
               <p className="text-[13.5px] text-[var(--surface-text-muted)]">
-                여기에는 아직 등록한 멤버가 없습니다.
+                {onlyMine
+                  ? "여기에는 아직 내가 등록한 분이 없습니다."
+                  : "여기에는 아직 등록한 멤버가 없습니다."}
               </p>
               <Link href="/imports" className={buttonClasses({ variant: "secondary" })}>
                 카카오톡 프로필 가져오기

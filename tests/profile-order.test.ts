@@ -10,7 +10,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closePools, withOwner, withRls, type RlsContext } from "@bolsaram/db";
 import { discoverQuerySchema, adminProfileQuerySchema } from "@bolsaram/schemas";
-import { findAdminProfiles, findDiscoverProfiles } from "../apps/web/src/server/repo/profiles";
+import { countAdminProfiles, findAdminProfiles, findDiscoverProfiles } from "../apps/web/src/server/repo/profiles";
 import { runTag } from "./tags";
 
 const TAG = runTag("ord");
@@ -168,5 +168,46 @@ describe("주선자 프로필 목록", () => {
       cursor = result.nextCursor;
     }
     expect(seen).toEqual(EXPECTED);
+  });
+});
+
+describe("내가 등록한 분만", () => {
+  it("같은 모임 동료가 올린 분을 빼고, 보는 주선자마다 자기 것만 준다", async () => {
+    const other = await withOwner(async (sql) => {
+      const u = await sql.query<{ id: string }>(
+        `INSERT INTO users (role, email, display_name) VALUES ('ADMIN', $1, $2) RETURNING id`,
+        [`${TAG}-peer@test.local`, `${TAG}-peer`],
+      );
+      const userId = u.rows[0]!.id;
+      await sql.query(
+        `INSERT INTO group_admins (group_id, user_id, is_owner) VALUES ($1, $2, false)`,
+        [groupId, userId],
+      );
+      const p = await sql.query<{ id: string }>(
+        `INSERT INTO profiles (group_id, gender, birth_year, residence_region, status,
+                               real_name, created_by)
+         VALUES ($1, 'FEMALE', 1993, 'SEOUL', 'ACTIVE', $2, $3) RETURNING id`,
+        [groupId, `${TAG}-peer-profile`, userId],
+      );
+      return { userId, profileId: p.rows[0]!.id };
+    });
+    const peer: RlsContext = { userId: other.userId, role: "ADMIN" };
+    const list = (ctx: RlsContext, raw: Record<string, unknown>) =>
+      withRls(ctx, async (sql) => {
+        const query = adminProfileQuerySchema.parse({ limit: 100, ...raw });
+        const page = await findAdminProfiles(sql, query, { groupId });
+        // 조건 시트의 「N명 보기」도 같은 수를 말해야 한다.
+        expect(await countAdminProfiles(sql, query, { groupId })).toBe(page.items.length);
+        return page.items.map((item) => item.id);
+      });
+
+    expect(await list(admin, {})).toContain(other.profileId);
+
+    const mine = await list(admin, { mine: "1" });
+    expect(mine).not.toContain(other.profileId);
+    expect([...mine].sort()).toEqual([viewerProfileId, ...ids.values()].sort());
+
+    expect(await list(peer, { mine: "1" })).toEqual([other.profileId]);
+    expect(await list(peer, { mine: "1", gender: "MALE" })).toEqual([]);
   });
 });

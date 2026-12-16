@@ -157,6 +157,11 @@ export const adminProfileQuerySchema = z.object({
   q: z.string().trim().max(60).optional(),
   status: csv(PROFILE_STATUSES),
   gender: z.enum(GENDERS).optional(),
+  /** `mine=1` 이면 보는 주선자가 등록한 프로필만. */
+  mine: z
+    .literal("1")
+    .optional()
+    .transform((v) => v === "1"),
   cursor: z.string().trim().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
