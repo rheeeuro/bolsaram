@@ -541,12 +541,32 @@ export async function deleteProfile(sql: Sql, profileId: string): Promise<Delete
     memberDeleted = true;
   }
 
-  const removed = await sql.query(`DELETE FROM profiles WHERE id = $1`, [profileId]);
+  const removed = await sql
+    .query(`DELETE FROM profiles WHERE id = $1`, [profileId])
+    .catch((error: unknown) => {
+      // 원본의 주인이 등록자와 다르면 RLS 가 원본을 가려 1단계가 지나치고 여기서 걸린다.
+      if (isHiddenImportViolation(error)) {
+        throw new DomainError(
+          "CONFLICT",
+          "가져오기 원본이 다른 주선자 것으로 남아 있어 지울 수 없습니다. 관리자에게 알려 주세요.",
+        );
+      }
+      throw error;
+    });
   if ((removed.rowCount ?? 0) === 0) {
     throw new DomainError("FORBIDDEN", "이 프로필을 관리할 권한이 없습니다.");
   }
 
   return { storageKeys: keys.rows.map((r) => r.storage_key), memberDeleted };
+}
+
+/** 남은 가져오기 원본 때문에 프로필 삭제가 DB 제약에 걸렸는가. */
+function isHiddenImportViolation(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "constraint" in error &&
+    error.constraint === "import_sessions_commit_pair"
+  );
 }
 
 // ── 등록한 주선자 ─────────────────────────────────────────────

@@ -5,6 +5,7 @@
  * - **등록한 주선자만** 지운다. 같은 모임 동료도 못 지운다.
  * - 멤버 계정 정책(0061)은 **내가 고칠 수 있는 프로필에 연결된 멤버**만 연다.
  *   주선자 계정이나 남의 멤버는 지울 수 없다.
+ * - 원본의 주인이 등록자와 어긋나 있으면 이유를 말하고 전부 그대로 둔다.
  * - 지우면 가져오기 원문·에셋·연결된 계정·신청까지 함께 사라지고, 지울 파일 키를 돌려준다.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -135,6 +136,27 @@ describe("프로필 삭제 — 막히는 것", () => {
     );
     expect(r.rowCount).toBe(0);
     expect(await exists("users", peer.userId)).toBe(true);
+  });
+
+  it("원본 주인이 등록자와 다르면 이유를 말하고, 아무것도 지워지지 않는다", async () => {
+    const setImportOwner = (userId: string | null) =>
+      withOwner((sql) =>
+        sql.query(`UPDATE import_sessions SET created_by = $2 WHERE id = $1`, [
+          target.sessionId,
+          userId,
+        ]),
+      );
+    await setImportOwner(peer.userId);
+    try {
+      await expect(
+        withRls(owner, (sql) => deleteProfile(sql, target.profileId)),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(await exists("profiles", target.profileId)).toBe(true);
+      expect(await exists("users", target.memberId)).toBe(true);
+      expect(await exists("import_sessions", target.sessionId)).toBe(true);
+    } finally {
+      await setImportOwner(owner.userId);
+    }
   });
 });
 
