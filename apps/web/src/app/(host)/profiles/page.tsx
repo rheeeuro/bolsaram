@@ -6,6 +6,7 @@ import { adminProfileQuerySchema, PROFILE_STATUSES } from "@bolsaram/schemas";
 import { requireAdminPage, rlsContextOf } from "@/server/auth/guard";
 import { buttonClasses } from "@/components/ui/button";
 import { Count, PageHeader, Panel } from "@/components/host/surface";
+import { findRegistrarName } from "@/server/repo/profiles";
 import { loadHostProfilePage } from "@/server/views/host-profile-list";
 import { HostProfileFilters } from "@/components/host/profile-filters";
 import { HostProfileList } from "@/components/host/profile-list";
@@ -31,18 +32,22 @@ export default async function HostProfilesPage({
     ([key, value]) => key !== "view" && key !== "cursor" && typeof value === "string" && value !== "",
   );
 
-  // 「내가 등록한 분」만 걸었는데 비었으면 넓힐 조건이 없다 — 할 일은 가져오기다.
-  const onlyMine =
-    query.mine &&
+  /** 이 조건 하나만 걸려 있는가. 비었을 때 「조건을 넓혀 보세요」가 맞는 말인지 가른다. */
+  const onlyCondition = (name: string) =>
     Object.entries(raw).every(
-      ([key, value]) => ["mine", "view", "cursor"].includes(key) || value === "",
+      ([key, value]) => [name, "view", "cursor"].includes(key) || value === "",
     );
+  // 「내가 등록한 분」만 걸었는데 비었으면 넓힐 조건이 없다 — 할 일은 가져오기다.
+  const onlyMine = query.mine && onlyCondition("mine");
 
   // 첫 화면은 늘 처음부터 그린다. 다음 페이지는 스크롤이 끝에 닿을 때 목록이 이어 붙인다 —
   // 옛 주소에 남은 커서는 쓰지 않는다.
-  const page = await withRls(rlsContextOf(viewer), (sql) =>
-    loadHostProfilePage(sql, viewer, { ...query, cursor: undefined }, mode),
-  );
+  const { page, registrar } = await withRls(rlsContextOf(viewer), async (sql) => ({
+    page: await loadHostProfilePage(sql, viewer, { ...query, cursor: undefined }, mode),
+    registrar: query.by
+      ? { name: await findRegistrarName(sql, query.by, { groupId: viewer.groupId }) }
+      : null,
+  }));
 
   /** 지금 조건(커서·보기 제외). 보기 전환 주소와 다음 페이지 요청이 함께 쓴다. */
   const listQuery = (() => {
@@ -84,7 +89,7 @@ export default async function HostProfilesPage({
       {/* 아무도 없는 채널에서는 거를 것이 없다 — 조작 줄을 걷고 할 일(가져오기)만 남긴다. */}
       {page.total === 0 && !filtered ? null : (
         <>
-      <HostProfileFilters statuses={[...PROFILE_STATUSES]} />
+      <HostProfileFilters statuses={[...PROFILE_STATUSES]} registrar={registrar} />
 
       {/* 정리된 카드로 볼지, 카카오톡에서 받은 그대로 볼지. 필터는 양쪽에 그대로 걸린다.
           필터 칩과 헷갈리지 않게 밑줄 탭으로 그린다. */}
@@ -108,7 +113,9 @@ export default async function HostProfilesPage({
         <Panel className="mt-5">
           {filtered && !onlyMine ? (
             <p className="py-12 text-center text-[13.5px] text-[var(--surface-text-muted)]">
-              조건에 맞는 프로필이 없습니다. 조건을 넓혀 보세요.
+              {query.by && onlyCondition("by")
+                ? "이 주선자가 여기에 등록한 분이 없습니다."
+                : "조건에 맞는 프로필이 없습니다. 조건을 넓혀 보세요."}
             </p>
           ) : (
             // 조건 없이 비어 있으면 이 방에 아직 아무도 없는 것이다 — 할 일은 가져오기다.

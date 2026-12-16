@@ -45,7 +45,13 @@ export type HostProfileData = {
    * 등록한 주선자 — 이름과 사진만. 담당이 그 사람뿐이라 무엇을 물을지 아는 사람이다.
    * 계정이 지워졌으면 null 이다.
    */
-  registrar: { userId: string; name: string | null; avatarUrl: string | null } | null;
+  registrar: {
+    userId: string;
+    name: string | null;
+    avatarUrl: string | null;
+    /** 보고 있는 모임의 프로필인가. 아니면 멤버 목록이 다른 모임의 것이라 이름을 잇지 않는다. */
+    inCurrentGroup: boolean;
+  } | null;
   /**
    * 끌어올리기. 마지막 시각은 목록 순서를 설명하는 운영 정보라 담당이 아니어도 보인다.
    * 할 수 있는지(`blockedReason`·`nextAt`)는 담당일 때만 뜻이 있다.
@@ -133,6 +139,7 @@ export async function loadHostProfile(
             userId: registrar.userId,
             name: registrar.displayName,
             avatarUrl: imageUrlFor(registrar.avatarKey),
+            inCurrentGroup: registrar.groupId === viewer.groupId,
           }
         : null,
       bump: {

@@ -162,6 +162,8 @@ export const adminProfileQuerySchema = z.object({
     .literal("1")
     .optional()
     .transform((v) => v === "1"),
+  /** 이 주선자가 등록한 프로필만. 주선자 이름을 눌렀을 때 걸린다. */
+  by: uuidSchema.optional(),
   cursor: z.string().trim().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });

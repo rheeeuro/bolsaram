@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { PROFILE_STATUSES, PROFILE_STATUS_LABELS, type ProfileStatus } from "@bolsaram/schemas";
 import { isDiscoverable } from "@bolsaram/domain";
 import { Avatar } from "@/components/ui/avatar";
@@ -14,13 +14,14 @@ import { FormError } from "@/components/ui/field";
 import { HashtagChip, ProfileCode } from "@/components/ui/marks";
 import { PhotoViewer } from "@/components/ui/photo-viewer";
 import { ProfileMemo } from "@/components/host/profile-memo";
+import { RegistrarLink } from "@/components/host/registrar-link";
 import { Panel } from "@/components/host/surface";
 import { apiDelete, apiPatch, apiPost } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/dates";
 import { label } from "@/lib/labels";
 import type { ProfileDetailView } from "@/server/views/profile-view";
-import type { HostProfileOriginal } from "@/server/views/host-profile";
+import type { HostProfileData, HostProfileOriginal } from "@/server/views/host-profile";
 import { fallbackNote } from "@/components/host/profile-raw-list";
 import { formatWhen } from "@/lib/dates";
 
@@ -78,7 +79,7 @@ export function HostProfileDetail({
   /** 등록 시각(ISO). */
   createdAt: string;
   /** 등록한 주선자. 계정이 지워졌으면 null 이다. */
-  registrar: { userId: string; name: string | null; avatarUrl: string | null } | null;
+  registrar: HostProfileData["registrar"];
   /** 보고 있는 사람. 내가 등록했으면 이름 대신 「나」로 적는다. */
   viewerUserId: string;
   /** 마지막 끌어올림·다음 가능 시각(ISO)과 지금 못 하는 이유. */
@@ -145,6 +146,15 @@ export function HostProfileDetail({
   const visible = isDiscoverable({ status: status as ProfileStatus });
   const registrarName = registrar?.name ?? "이름 없는 주선자";
   const registeredByMe = registrar?.userId === viewerUserId;
+  /** 주선자 이름·사진. 보고 있는 모임의 프로필이면 그 주선자가 등록한 분 목록으로 이어진다. */
+  const linkRegistrar = (content: ReactNode, photo = false) =>
+    registrar?.inCurrentGroup ? (
+      <RegistrarLink userId={registrar.userId} viewerUserId={viewerUserId} photo={photo}>
+        {content}
+      </RegistrarLink>
+    ) : (
+      content
+    );
 
   const summary = [
     label.gender(profile.gender),
@@ -174,8 +184,8 @@ export function HostProfileDetail({
     <div className="flex flex-col gap-5">
       {!canEdit ? (
         <p className="rounded-[var(--radius-card)] border border-[var(--surface-border)] bg-[var(--surface-card)] px-4 py-3 text-[13px] leading-relaxed text-[var(--surface-text-muted)]">
-          {registrar ? `${registrarName} 님이` : "다른 주선자가"} 등록한 분입니다. 내용
-          고치기·초대·대신 둘러보기는 등록한 주선자만 합니다.
+          {registrar ? <>{linkRegistrar(registrarName)} 님이</> : "다른 주선자가"} 등록한 분입니다.
+          내용 고치기·초대·대신 둘러보기는 등록한 주선자만 합니다.
         </p>
       ) : null}
 
@@ -238,13 +248,20 @@ export function HostProfileDetail({
           <p className="mt-2 flex flex-wrap items-center gap-x-1 text-[12px] text-[var(--color-ink-500)]">
             {registrar ? (
               <span className="mr-0.5 inline-flex items-center gap-1.5">
-                <Avatar
-                  src={registrar.avatarUrl}
-                  name={registrar.name}
-                  className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--color-ivory-200)] text-[10px] font-semibold text-[var(--color-ink-600)]"
-                />
+                {linkRegistrar(
+                  <Avatar
+                    src={registrar.avatarUrl}
+                    name={registrar.name}
+                    className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--color-ivory-200)] text-[10px] font-semibold text-[var(--color-ink-600)]"
+                  />,
+                  true,
+                )}
                 <span className="text-[var(--color-ink-700)]">
-                  {registeredByMe ? "내가" : `${registrarName} 님이`}
+                  {registeredByMe ? (
+                    linkRegistrar("내가")
+                  ) : (
+                    <>{linkRegistrar(registrarName)} 님이</>
+                  )}
                 </span>
               </span>
             ) : null}

@@ -10,7 +10,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closePools, withOwner, withRls, type RlsContext } from "@bolsaram/db";
 import { discoverQuerySchema, adminProfileQuerySchema } from "@bolsaram/schemas";
-import { countAdminProfiles, findAdminProfiles, findDiscoverProfiles } from "../apps/web/src/server/repo/profiles";
+import {
+  countAdminProfiles,
+  findAdminProfiles,
+  findDiscoverProfiles,
+  findRegistrarName,
+} from "../apps/web/src/server/repo/profiles";
 import { runTag } from "./tags";
 
 const TAG = runTag("ord");
@@ -209,5 +214,24 @@ describe("내가 등록한 분만", () => {
 
     expect(await list(peer, { mine: "1" })).toEqual([other.profileId]);
     expect(await list(peer, { mine: "1", gender: "MALE" })).toEqual([]);
+
+    // 주선자 이름을 눌렀을 때 — 동료가 올린 분만, 이름과 함께.
+    expect(await list(admin, { by: other.userId })).toEqual([other.profileId]);
+    expect(await list(admin, { by: other.userId, gender: "MALE" })).toEqual([]);
+    const nameOf = (ctx: RlsContext, userId: string, scope: string | null) =>
+      withRls(ctx, (sql) => findRegistrarName(sql, userId, { groupId: scope }));
+    expect(await nameOf(admin, other.userId, groupId)).toBe(`${TAG}-peer`);
+
+    // 같은 모임이 아닌 주선자는 주소에 id 를 넣어도 사람도 이름도 얻지 못한다.
+    const outsider = await withOwner(async (sql) => {
+      const u = await sql.query<{ id: string }>(
+        `INSERT INTO users (role, email, display_name) VALUES ('ADMIN', $1, $2) RETURNING id`,
+        [`${TAG}-outsider@test.local`, `${TAG}-outsider`],
+      );
+      return u.rows[0]!.id;
+    });
+    const stranger: RlsContext = { userId: outsider, role: "ADMIN" };
+    expect(await list(stranger, { by: other.userId })).toEqual([]);
+    expect(await nameOf(stranger, other.userId, groupId)).toBeNull();
   });
 });

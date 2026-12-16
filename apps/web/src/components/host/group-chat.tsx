@@ -10,6 +10,7 @@ import {
 } from "@bolsaram/schemas";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api-client";
 import { useChatStream, type ChatMessage } from "@/components/host/chat-stream";
+import { RegistrarLink } from "@/components/host/registrar-link";
 import {
   MENTION_COLORS,
   MentionInputMirror,
@@ -500,16 +501,24 @@ function MessageRow({
   grouped: boolean;
   onDelete: () => void;
 }) {
+  const avatar = (
+    <Avatar
+      src={message.authorAvatarUrl}
+      name={message.authorName}
+      className="mt-0.5 grid size-8 place-items-center rounded-full bg-[var(--color-ivory-200)] text-[12px] font-semibold text-[var(--color-ink-600)]"
+    />
+  );
+
   return (
     <div className={cn("animate-enter group flex gap-2.5 px-1", grouped ? "pt-0.5" : "pt-3")}>
       {/* 이어 쓴 줄은 사진 자리를 비워 둔다 — 글의 왼쪽 끝이 한 줄로 맞는다. */}
       <div className="w-8 shrink-0">
-        {grouped ? null : (
-          <Avatar
-            src={message.authorAvatarUrl}
-            name={message.authorName}
-            className="mt-0.5 grid size-8 place-items-center rounded-full bg-[var(--color-ivory-200)] text-[12px] font-semibold text-[var(--color-ink-600)]"
-          />
+        {grouped ? null : message.authorUserId ? (
+          <RegistrarLink userId={message.authorUserId} viewerUserId={viewerId} photo>
+            {avatar}
+          </RegistrarLink>
+        ) : (
+          avatar
         )}
       </div>
 
@@ -517,7 +526,13 @@ function MessageRow({
         {grouped ? null : (
           <div className="flex items-baseline gap-2">
             <span className="text-[12.5px] font-medium text-[var(--surface-text)]">
-              {mine ? "나" : (message.authorName ?? "나간 주선자")}
+              {message.authorUserId ? (
+                <RegistrarLink userId={message.authorUserId} viewerUserId={viewerId}>
+                  {mine ? "나" : (message.authorName ?? "나간 주선자")}
+                </RegistrarLink>
+              ) : (
+                "나간 주선자"
+              )}
             </span>
             <time
               dateTime={message.createdAt}

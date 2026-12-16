@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/host/surface";
 import { GroupInviteIssuer } from "@/components/host/group-menu";
 import { ImagePicker } from "@/components/host/image-picker";
+import { RegistrarLink } from "@/components/host/registrar-link";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Field, FormError, Input, Textarea } from "@/components/ui/field";
 import { apiDelete, apiPatch } from "@/lib/api-client";
@@ -252,7 +253,7 @@ function GroupAdmins({ group, viewerUserId }: { group: Group; viewerUserId: stri
               key={admin.userId}
               group={group}
               admin={admin}
-              isMe={admin.userId === viewerUserId}
+              viewerUserId={viewerUserId}
             />
           ))}
         </ul>
@@ -275,10 +276,26 @@ function GroupAdmins({ group, viewerUserId }: { group: Group; viewerUserId: stri
  * 자기 자신에게는 아무것도 그리지 않는다 — 모임장이 빠지는 것은 「모임 나가기」이고,
  * 그쪽은 남은 주선자에게 모임장을 넘기는 일까지 함께 한다.
  */
-function AdminRow({ group, admin, isMe }: { group: Group; admin: Admin; isMe: boolean }) {
+function AdminRow({
+  group,
+  admin,
+  viewerUserId,
+}: {
+  group: Group;
+  admin: Admin;
+  viewerUserId: string;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isMe = admin.userId === viewerUserId;
+  const avatar = (
+    <Avatar
+      src={admin.avatarUrl}
+      name={admin.displayName}
+      className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--color-ivory-200)] text-[12px] font-semibold text-[var(--color-ink-600)]"
+    />
+  );
   const name = admin.displayName ?? "이름 없음";
   // 관리자는 어느 모임에서든 모임장과 같은 일을 한다.
   const canManage = (group.isOwner || group.asOperator) && !isMe;
@@ -296,13 +313,21 @@ function AdminRow({ group, admin, isMe }: { group: Group; admin: Admin; isMe: bo
     <li className="rounded-[10px] border border-[var(--surface-border)] px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2.5 text-[12.5px] text-[var(--surface-text)]">
-          <Avatar
-            src={admin.avatarUrl}
-            name={admin.displayName}
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--color-ivory-200)] text-[12px] font-semibold text-[var(--color-ink-600)]"
-          />
+          {admin.profileCount > 0 ? (
+            <RegistrarLink userId={admin.userId} viewerUserId={viewerUserId} photo>
+              {avatar}
+            </RegistrarLink>
+          ) : (
+            avatar
+          )}
           <span className="min-w-0">
-            {name}
+            {admin.profileCount > 0 ? (
+              <RegistrarLink userId={admin.userId} viewerUserId={viewerUserId}>
+                {name}
+              </RegistrarLink>
+            ) : (
+              name
+            )}
             {admin.isOwner ? (
               <span className="ml-1.5 text-[11.5px] text-[var(--surface-text-muted)]">모임장</span>
             ) : null}

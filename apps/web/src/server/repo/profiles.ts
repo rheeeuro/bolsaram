@@ -576,6 +576,8 @@ export type ProfileRegistrar = {
   displayName: string | null;
   /** 프로필 사진의 저장 키. 화면으로 보내기 전에 단기 signed URL 로 바꾼다. */
   avatarKey: string | null;
+  /** 그 프로필이 속한 모임. 전체공개면 null. */
+  groupId: string | null;
 };
 
 /**
@@ -591,11 +593,46 @@ export async function findProfileRegistrar(
     user_id: string;
     display_name: string | null;
     avatar_key: string | null;
-  }>(`SELECT user_id, display_name, avatar_key FROM app_profile_registrar($1)`, [profileId]);
+    group_id: string | null;
+  }>(
+    `SELECT r.user_id, r.display_name, r.avatar_key, p.group_id
+       FROM profiles p CROSS JOIN LATERAL app_profile_registrar(p.id) r
+      WHERE p.id = $1`,
+    [profileId],
+  );
   const row = result.rows[0];
   return row
-    ? { userId: row.user_id, displayName: row.display_name, avatarKey: row.avatar_key }
+    ? {
+        userId: row.user_id,
+        displayName: row.display_name,
+        avatarKey: row.avatar_key,
+        groupId: row.group_id,
+      }
     : null;
+}
+
+/**
+ * 목록을 「○○ 님이 등록한 분」으로 좁혔을 때 보여줄 이름. 이 채널에 그 주선자가 등록한
+ * 프로필이 있으면 거기서, 없으면 `users` 에서 읽는다 — 어느 쪽이든 이미 볼 수 있는
+ * 이름만 나오고, 모르는 주선자면 `null` 이다.
+ */
+export async function findRegistrarName(
+  sql: Sql,
+  userId: string,
+  scope: { groupId: string | null },
+): Promise<string | null> {
+  const result = await sql.query<{ name: string | null }>(
+    `SELECT COALESCE(
+       (SELECT r.display_name
+          FROM (SELECT id FROM profiles
+                 WHERE created_by = $1 AND group_id IS NOT DISTINCT FROM $2
+                 LIMIT 1) p
+         CROSS JOIN LATERAL app_profile_registrar(p.id) r),
+       (SELECT display_name FROM users WHERE id = $1 AND role = 'ADMIN')
+     ) AS name`,
+    [userId, scope.groupId],
+  );
+  return result.rows[0]?.name ?? null;
 }
 
 // ── 주선자 메모 ───────────────────────────────────────────────
@@ -661,6 +698,7 @@ function adminProfileWhere(
   // 고칠 수 있는지가 아니라 등록한 사람으로 가른다 — 관리자는 모든 프로필을 고칠 수 있어
   // `app_can_edit_profile` 로는 「내가 등록한 분」이 갈리지 않는다.
   if (query.mine) clauses.push(`p.created_by = app_current_user_id()`);
+  if (query.by) clauses.push(`p.created_by = ${push(query.by)}`);
   // 나이·키·지역·직업군·태그는 멤버 탐색과 같은 절이다.
   clauses.push(...buildAttributeClauses(query, new Date().getFullYear(), push));
   if (query.q) {

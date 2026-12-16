@@ -33,7 +33,7 @@ const SHEET_KEYS = [
 ] as const;
 
 /** 시트 밖에서 고르는 조건. 시트의 「N명 보기」에도 함께 걸려야 숫자가 맞는다. */
-const BAR_KEYS = ["q", "status", "gender", "mine"] as const;
+const BAR_KEYS = ["q", "status", "gender", "mine", "by"] as const;
 
 /**
  * 프로필 목록 필터.
@@ -45,7 +45,14 @@ const BAR_KEYS = ["q", "status", "gender", "mine"] as const;
  *
  * 모든 조건은 주소에 담는다 — 새로고침·뒤로 가기·링크 공유에서 그대로 살아 있다.
  */
-export function HostProfileFilters({ statuses }: { statuses: readonly ProfileStatus[] }) {
+export function HostProfileFilters({
+  statuses,
+  registrar,
+}: {
+  statuses: readonly ProfileStatus[];
+  /** 주선자 이름을 눌러 들어왔을 때(`by`) 그 주선자. 조건이 실제로 걸렸을 때만 온다. */
+  registrar: { name: string | null } | null;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const [q, setQ] = useState(params.get("q") ?? "");
@@ -150,7 +157,8 @@ export function HostProfileFilters({ statuses }: { statuses: readonly ProfileSta
         <button
           type="button"
           aria-pressed={mine}
-          onClick={() => apply({ mine: mine ? "" : "1" })}
+          // 등록한 사람은 한 명이라 다른 주선자 조건과 함께 걸면 늘 비어 버린다.
+          onClick={() => apply({ mine: mine ? "" : "1", by: "" })}
           className={cn(
             "h-9 rounded-full border px-3.5 text-[13px] transition-colors",
             "duration-[var(--duration-quick)]",
@@ -193,6 +201,11 @@ export function HostProfileFilters({ statuses }: { statuses: readonly ProfileSta
 
       {anyCondition ? (
         <div className="flex flex-wrap items-center gap-1.5">
+          {registrar ? (
+            <RemovableChip onRemove={() => apply({ by: "" })}>
+              {registrar.name ? `${registrar.name} 님이` : "이 주선자가"} 등록한 분
+            </RemovableChip>
+          ) : null}
           {summary.map((item) => (
             <RemovableChip
               key={item.key}
