@@ -5,7 +5,8 @@
  * - **남의 일은 세지 않는다.** 확인 대기 요청·알릴 신청·초대할 멤버는 등록한 주선자의
  *   것만 센다. 같은 모임 동료나 모임 밖 주선자의 수에는 0 이 나온다(RLS 와 판정 함수).
  * - 확인 대기 요청은 보고 있는 채널과 무관하게 센다. 나머지는 그 채널 안의 것만 센다.
- * - 초대는 「안 보냄」과 「기한 지남」만 센다. 열 수 있는 초대를 보낸 분은 할 일이 아니다.
+ * - 초대는 「안 보냄」과 「기한 지남」만 센다. 열 수 있는 초대를 보낸 분과
+ *   비활성인 분은 할 일이 아니다.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closePools, withOwner, withRls, type RlsContext } from "@bolsaram/db";
@@ -137,5 +138,19 @@ describe("오늘 할 일 — 등록한 주선자", () => {
       ]),
     );
     expect((await count(owner, groupId)).invitesToSend).toBe(2);
+  });
+
+  it("비활성인 분은 초대할 멤버로 세지 않고, 활성으로 바꾸면 다시 센다", async () => {
+    const setStatus = (status: string) =>
+      withOwner((sql) =>
+        sql.query(`UPDATE profiles SET status = $2 WHERE id = $1`, [ownerSecondId, status]),
+      );
+    const before = (await count(owner, groupId)).invitesToSend;
+
+    await setStatus("INACTIVE");
+    expect((await count(owner, groupId)).invitesToSend).toBe(before - 1);
+
+    await setStatus("ACTIVE");
+    expect((await count(owner, groupId)).invitesToSend).toBe(before);
   });
 });

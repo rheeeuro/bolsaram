@@ -3,6 +3,7 @@
  *
  * 해야 할 일 순서로 가른다 — 아직 안 보냄 → 기한 지남 → 열기를 기다림 → 들어옴.
  * 들어온 분은 할 일이 아니라 결과라 맨 아래에 두고, 누가 언제 다녀갔는지만 보인다.
+ * 비활성인 분은 소개를 쉬는 중이라 할 일에 넣지 않고, 이미 들어온 경우에만 보인다.
  */
 import Link from "next/link";
 import { withRls } from "@bolsaram/db";
@@ -80,6 +81,7 @@ export default async function HostInvitesPage({
           ) i ON true
          WHERE p.group_id IS NOT DISTINCT FROM $1
            AND app_can_edit_profile(p.id)
+           AND (p.status = 'ACTIVE' OR p.user_id IS NOT NULL)
            AND (
              $2::text = ''
              OR p.real_name ILIKE '%' || $2 || '%'
@@ -174,8 +176,8 @@ export default async function HostInvitesPage({
         <Panel>
           <Blank>
             {q
-              ? "검색 조건에 맞는 분이 없습니다."
-              : "아직 등록된 멤버가 없습니다. 「가져오기」에서 첫 멤버를 등록해 보세요."}
+              ? "검색 조건에 맞는 분이 없습니다. 아직 들어오지 않은 비활성 멤버는 여기에 나오지 않습니다."
+              : "초대할 멤버가 없습니다. 「가져오기」에서 등록하거나, 비활성인 분을 활성으로 바꾸면 여기에 나옵니다."}
           </Blank>
         </Panel>
       ) : (
@@ -183,7 +185,7 @@ export default async function HostInvitesPage({
           {/* 할 일이 하나도 없으면 그 사실부터 알린다 — 들어온 분 목록만 덩그러니 남지 않게. */}
           {!q && listing.total === (listing.byStage.get("joined") ?? 0) ? (
             <Panel>
-              <Blank>보낼 초대가 없습니다. 맡은 분이 모두 들어왔습니다.</Blank>
+              <Blank>보낼 초대가 없습니다. 활성인 분은 모두 들어왔습니다.</Blank>
             </Panel>
           ) : null}
 

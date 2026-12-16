@@ -8,7 +8,7 @@
  * - 받은 신청 알리기: 보고 있는 채널 안에서, 받는 쪽이 내 담당인 것. 멤버에게는
  *   알림이 없어 주선자가 카카오톡으로 전해야 답이 온다.
  * - 가져오기 검토: 보고 있는 채널의 끝나지 않은 세션(가져오기 화면의 「검토 대기」).
- * - 초대 보내기: 보고 있는 채널의 담당분 중 초대 화면의 「아직 안 보냄」「기한 지남」.
+ * - 초대 보내기: 보고 있는 채널의 활성 담당분 중 초대 화면의 「아직 안 보냄」「기한 지남」.
  *   보내고 기다리는 중인 분은 할 일이 아니라 세지 않는다.
  */
 import "server-only";
@@ -39,6 +39,7 @@ export async function countHostTodo(sql: Sql, groupId: string | null): Promise<H
       (SELECT count(*) FROM profiles p
         WHERE p.group_id IS NOT DISTINCT FROM $1
           AND p.user_id IS NULL
+          AND p.status = 'ACTIVE'
           AND app_can_edit_profile(p.id)
           -- 초대 화면과 같은 판정: 최근 초대 한 건이 아직 열 수 있으면 「기다림」이다.
           AND NOT EXISTS (
