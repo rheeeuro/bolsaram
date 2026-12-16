@@ -104,7 +104,20 @@ export async function findIntentById(
 }
 
 /**
- * 주선자 큐. RLS 가 이미 담당분만 남기므로 여기서 다시 거르지 않는다.
+ * 주선자 화면에 보이는 요청의 조건 — 어느 쪽이든 비활성이면 감춘다. 별칭은 `i`.
+ *
+ * 수락·거절·취소 요청은 상대를 직접 들고 있지 않아 그 신청의 양쪽을 본다.
+ * 신청 화면과 메뉴 배지가 함께 쓴다.
+ */
+export const INTENT_PARTIES_ACTIVE_SQL = `NOT EXISTS (
+  SELECT 1 FROM profiles party
+    LEFT JOIN match_requests mr ON mr.id = i.match_request_id
+   WHERE party.id IN (i.profile_id, i.target_profile_id,
+                      mr.requester_profile_id, mr.target_profile_id)
+     AND party.status = 'INACTIVE')`;
+
+/**
+ * 주선자 큐. 담당분만 남기는 것은 RLS 가 하고, 여기서는 비활성이 낀 요청만 뺀다.
  *
  * **보고 있는 채널로 좁히지 않는다.** 이것은 조회 목록이 아니라 처리해야 끝나는
  * 일감이고, 멤버에게는 알림 채널이 없어 주선자가 확인할 때까지 아무 일도 일어나지
@@ -113,8 +126,8 @@ export async function findIntentById(
  */
 export async function listPendingIntents(sql: Sql): Promise<MatchIntentRecord[]> {
   const result = await sql.query<Row>(
-    `SELECT ${COLUMNS} FROM match_intents
-      WHERE status = 'PENDING'
+    `SELECT ${COLUMNS} FROM match_intents i
+      WHERE status = 'PENDING' AND ${INTENT_PARTIES_ACTIVE_SQL}
       ORDER BY created_at ASC
       LIMIT 200`,
   );
@@ -176,8 +189,8 @@ export async function decideIntent(
  */
 export async function listDeclinedIntents(sql: Sql): Promise<MatchIntentRecord[]> {
   const result = await sql.query<Row>(
-    `SELECT ${COLUMNS} FROM match_intents
-      WHERE status = 'DECLINED'
+    `SELECT ${COLUMNS} FROM match_intents i
+      WHERE status = 'DECLINED' AND ${INTENT_PARTIES_ACTIVE_SQL}
       ORDER BY decided_at DESC
       LIMIT 50`,
   );

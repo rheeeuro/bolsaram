@@ -3,7 +3,7 @@ import Link from "next/link";
 import { withRls } from "@bolsaram/db";
 import { requireAdminPage, rlsContextOf } from "@/server/auth/guard";
 import { canEditProfiles, findProfilesByIds } from "@/server/repo/profiles";
-import { introducedWithManaged } from "@/server/repo/matches";
+import { introducedWithManaged, REQUEST_PARTIES_ACTIVE_SQL } from "@/server/repo/matches";
 import { countHostTodo, type HostTodo } from "@/server/repo/host-todo";
 import { toCardView } from "@/server/views/profile-view";
 import { Panel, Stat, Thumb } from "@/components/host/surface";
@@ -45,7 +45,7 @@ export default async function HostHomePage() {
 
   const { kpi, todo, recent } = await withRls(rlsContextOf(viewer), async (sql) => {
     // 모든 숫자가 **지금 보고 있는 채널** 안의 것이다(할 일의 범위는 host-todo 참고).
-    // `$1` 이 null 이면 전체공개 풀을 센다.
+    // `$1` 이 null 이면 전체공개 풀을 센다. 신청은 신청 화면에 보이는 것만 센다.
     const stats = await sql.query<Kpi>(
       `
       SELECT
@@ -55,15 +55,16 @@ export default async function HostHomePage() {
         (SELECT count(*) FROM profiles
           WHERE group_id IS NOT DISTINCT FROM $1)::int AS "profilesTotal",
         (SELECT count(*) FROM match_requests r
-          WHERE r.status = 'REQUESTED' AND EXISTS (
+          WHERE r.status = 'REQUESTED' AND ${REQUEST_PARTIES_ACTIVE_SQL} AND EXISTS (
             SELECT 1 FROM profiles p WHERE p.id = r.requester_profile_id
                                        AND p.group_id IS NOT DISTINCT FROM $1))::int AS "requestsPending",
         (SELECT count(*) FROM match_requests r
-          WHERE r.status = 'INTRODUCED' AND EXISTS (
+          WHERE r.status = 'INTRODUCED' AND ${REQUEST_PARTIES_ACTIVE_SQL} AND EXISTS (
             SELECT 1 FROM profiles p WHERE p.id = r.requester_profile_id
                                        AND p.group_id IS NOT DISTINCT FROM $1))::int AS "requestsIntroduced",
         (SELECT count(*) FROM profiles
-          WHERE group_id IS NOT DISTINCT FROM $1 AND user_id IS NOT NULL)::int AS "membersTotal",
+          WHERE group_id IS NOT DISTINCT FROM $1 AND user_id IS NOT NULL
+            AND status = 'ACTIVE')::int AS "membersTotal",
         (SELECT count(*) FROM profiles WHERE created_by = $2)::int AS "myProfiles",
         EXISTS (SELECT 1 FROM invites WHERE created_by = $2) AS "invited",
         -- 연결 행은 본인 것만 보인다(RLS).
@@ -79,6 +80,7 @@ export default async function HostHomePage() {
        WHERE EXISTS (SELECT 1 FROM profiles p
                       WHERE p.id = r.requester_profile_id
                         AND p.group_id IS NOT DISTINCT FROM $1)
+         AND ${REQUEST_PARTIES_ACTIVE_SQL}
        ORDER BY r.requested_at DESC
        LIMIT 6
     `,

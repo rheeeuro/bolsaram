@@ -3,7 +3,7 @@
  *
  * 해야 할 일 순서로 가른다 — 아직 안 보냄 → 기한 지남 → 열기를 기다림 → 들어옴.
  * 들어온 분은 할 일이 아니라 결과라 맨 아래에 두고, 누가 언제 다녀갔는지만 보인다.
- * 비활성인 분은 소개를 쉬는 중이라 할 일에 넣지 않고, 이미 들어온 경우에만 보인다.
+ * 비활성인 분은 소개를 쉬는 중이라 들어왔든 아니든 보이지 않는다.
  */
 import Link from "next/link";
 import { withRls } from "@bolsaram/db";
@@ -81,7 +81,7 @@ export default async function HostInvitesPage({
           ) i ON true
          WHERE p.group_id IS NOT DISTINCT FROM $1
            AND app_can_edit_profile(p.id)
-           AND (p.status = 'ACTIVE' OR p.user_id IS NOT NULL)
+           AND p.status = 'ACTIVE'
            AND (
              $2::text = ''
              OR p.real_name ILIKE '%' || $2 || '%'
@@ -176,7 +176,7 @@ export default async function HostInvitesPage({
         <Panel>
           <Blank>
             {q
-              ? "검색 조건에 맞는 분이 없습니다. 아직 들어오지 않은 비활성 멤버는 여기에 나오지 않습니다."
+              ? "검색 조건에 맞는 분이 없습니다. 비활성인 분은 여기에 나오지 않습니다."
               : "초대할 멤버가 없습니다. 「가져오기」에서 등록하거나, 비활성인 분을 활성으로 바꾸면 여기에 나옵니다."}
           </Blank>
         </Panel>

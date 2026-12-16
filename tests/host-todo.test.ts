@@ -7,10 +7,16 @@
  * - 확인 대기 요청은 보고 있는 채널과 무관하게 센다. 나머지는 그 채널 안의 것만 센다.
  * - 초대는 「안 보냄」과 「기한 지남」만 센다. 열 수 있는 초대를 보낸 분과
  *   비활성인 분은 할 일이 아니다.
+ * - 어느 쪽이든 비활성인 분이 낀 요청·신청은 신청 화면의 목록과 개수에서 함께 빠진다.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closePools, withOwner, withRls, type RlsContext } from "@bolsaram/db";
 import { countHostTodo } from "../apps/web/src/server/repo/host-todo";
+import {
+  listDeclinedIntents,
+  listPendingIntents,
+} from "../apps/web/src/server/repo/match-intents";
+import { listForAdmin } from "../apps/web/src/server/repo/matches";
 import { runTag } from "./tags";
 
 const TAG = runTag("todo");
@@ -18,7 +24,9 @@ let owner: RlsContext;
 let peer: RlsContext;
 let outsider: RlsContext;
 let groupId: string;
+let ownerFirstId: string;
 let ownerSecondId: string;
+let peerFirstId: string;
 
 beforeAll(async () => {
   const fixture = await withOwner(async (sql) => {
@@ -66,14 +74,16 @@ beforeAll(async () => {
       `INSERT INTO match_requests (requester_profile_id, target_profile_id) VALUES ($1, $2)`,
       [peerFirst, ownerSecond],
     );
-    return { group, ownerId, peerId, outsiderId, ownerSecond };
+    return { group, ownerId, peerId, outsiderId, ownerFirst, ownerSecond, peerFirst };
   });
 
   groupId = fixture.group;
   owner = { userId: fixture.ownerId, role: "ADMIN" };
   peer = { userId: fixture.peerId, role: "ADMIN" };
   outsider = { userId: fixture.outsiderId, role: "ADMIN" };
+  ownerFirstId = fixture.ownerFirst;
   ownerSecondId = fixture.ownerSecond;
+  peerFirstId = fixture.peerFirst;
 });
 
 afterAll(async () => {
@@ -152,5 +162,76 @@ describe("오늘 할 일 — 등록한 주선자", () => {
 
     await setStatus("ACTIVE");
     expect((await count(owner, groupId)).invitesToSend).toBe(before);
+  });
+});
+
+describe("비활성인 분이 낀 신청", () => {
+  const setStatus = (id: string, status: string) =>
+    withOwner((sql) => sql.query(`UPDATE profiles SET status = $2 WHERE id = $1`, [id, status]));
+
+  /** 신청 화면의 세 목록과 배지 개수를 함께 읽는다. */
+  const seen = () =>
+    withRls(owner, async (sql) => {
+      const todo = await countHostTodo(sql, groupId);
+      return {
+        pending: (await listPendingIntents(sql)).map((i) => i.kind).sort(),
+        declined: (await listDeclinedIntents(sql)).length,
+        requests: (await listForAdmin(sql, { groupId })).length,
+        intentsPending: todo.intentsPending,
+        requestsToRelay: todo.requestsToRelay,
+      };
+    });
+
+  const everything = {
+    pending: ["REJECT", "SEND"],
+    declined: 1,
+    requests: 1,
+    intentsPending: 2,
+    requestsToRelay: 1,
+  };
+
+  beforeAll(async () => {
+    await withOwner(async (sql) => {
+      // 답 요청은 상대를 직접 들고 있지 않다 — 신청을 거쳐야 상대가 비활성인지 안다.
+      await sql.query(
+        `INSERT INTO match_intents (profile_id, kind, match_request_id)
+         SELECT target_profile_id, 'REJECT', id FROM match_requests WHERE target_profile_id = $1`,
+        [ownerSecondId],
+      );
+      await sql.query(
+        `INSERT INTO match_intents
+           (profile_id, kind, target_profile_id, status, decided_by, decided_at)
+         VALUES ($1, 'SEND', $2, 'DECLINED', $3, now())`,
+        [ownerFirstId, peerFirstId, owner.userId],
+      );
+    });
+  });
+
+  it("상대가 비활성이면 목록과 개수에서 모두 빠지고, 활성이 되면 돌아온다", async () => {
+    expect(await seen()).toEqual(everything);
+
+    await setStatus(peerFirstId, "INACTIVE");
+    expect(await seen()).toEqual({
+      pending: [],
+      declined: 0,
+      requests: 0,
+      intentsPending: 0,
+      requestsToRelay: 0,
+    });
+
+    await setStatus(peerFirstId, "ACTIVE");
+    expect(await seen()).toEqual(everything);
+  });
+
+  it("내 멤버가 비활성이면 그분의 것만 빠진다", async () => {
+    await setStatus(ownerSecondId, "INACTIVE");
+    expect(await seen()).toEqual({
+      pending: ["SEND"],
+      declined: 1,
+      requests: 0,
+      intentsPending: 1,
+      requestsToRelay: 0,
+    });
+    await setStatus(ownerSecondId, "ACTIVE");
   });
 });

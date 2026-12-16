@@ -294,6 +294,17 @@ export async function countPendingIncoming(sql: Sql, profileId: string): Promise
   return result.rows[0]?.count ?? 0;
 }
 
+/**
+ * 주선자 화면에 보이는 신청의 조건 — 어느 쪽이든 비활성이면 감춘다. 별칭은 `r`.
+ *
+ * 신청 화면과 홈·메뉴 배지가 함께 쓴다. 감추기만 할 뿐 신청은 그대로라 다시 활성이
+ * 되면 나타난다. 이름 공개 판정(`introducedWithManaged`)에는 쓰지 않는다.
+ */
+export const REQUEST_PARTIES_ACTIVE_SQL = `NOT EXISTS (
+  SELECT 1 FROM profiles party
+   WHERE party.id IN (r.requester_profile_id, r.target_profile_id)
+     AND party.status = 'INACTIVE')`;
+
 /** 관리자 신청 목록. 실제 소개를 이어줄 연결된 건을 위로 올린다. */
 export async function listForAdmin(
   sql: Sql,
@@ -306,13 +317,14 @@ export async function listForAdmin(
   const values: unknown[] = [filter.groupId];
   let clause = `EXISTS (SELECT 1 FROM profiles p
                          WHERE p.id = requester_profile_id
-                           AND p.group_id IS NOT DISTINCT FROM $1)`;
+                           AND p.group_id IS NOT DISTINCT FROM $1)
+                AND ${REQUEST_PARTIES_ACTIVE_SQL}`;
   if (filter.status?.length) {
     values.push(filter.status);
     clause += ` AND status = ANY($2)`;
   }
   const result = await sql.query<Row>(
-    `SELECT ${COLUMNS} FROM match_requests
+    `SELECT ${COLUMNS} FROM match_requests r
       WHERE ${clause}
       ORDER BY
         CASE status WHEN 'INTRODUCED' THEN 0 WHEN 'REQUESTED' THEN 1 ELSE 2 END,
