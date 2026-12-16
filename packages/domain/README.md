@@ -57,7 +57,10 @@ REQUESTED ─accept──► INTRODUCED ─close──► CLOSED
 관리자만 할 수 있다. `resolveTransition()` 이 `{from, to}` 를 돌려주고, 호출부는 그것을
 조건부 UPDATE(`WHERE status = from`)에 써서 race condition 을 DB 레벨에서 한 번 더 막는다.
 
-`assertCanCreateRequest()` 가 자기 자신·활성 중복·거절·숨김을 막지만 최종 방어선은
+`assertNotResting()` 은 비활성인 분이 새 요청을 내지 못하게 한다 — 그 요청은 주선자의 신청
+화면에 나오지 않아 확인될 수 없다.
+
+`assertCanCreateRequest()` 가 자기 자신·쉬는 중·활성 중복·거절·숨김을 막지만 최종 방어선은
 `match_requests_one_active` 부분 유니크 인덱스와 `match_requests_block_closed_relations`
 트리거다.
 

@@ -15,6 +15,7 @@ import {
   findProfileById,
   isOutsidePoolForViewer,
   isSameGenderForViewer,
+  profileStatusOf,
 } from "@/server/repo/profiles";
 import { aiMatchFor } from "@/server/services/recommend-service";
 import { disclosureFor, toDetailView } from "@/server/views/profile-view";
@@ -108,6 +109,9 @@ export default async function ProfileDetailPage({
     return {
       view: toDetailView(profile, level, { isFavorited: favorited, aiMatch }),
       isSelf: profile.userId === viewer.userId,
+      resting:
+        viewer.profileId != null &&
+        (await profileStatusOf(sql, viewer.profileId)) === "INACTIVE",
       relation,
       existing: existing
         ? {
@@ -125,6 +129,7 @@ export default async function ProfileDetailPage({
       profile={data.view}
       isSelf={data.isSelf}
       canRequest={viewer.profileId != null && !data.isSelf}
+      resting={data.resting}
       existing={data.existing}
       relation={data.relation}
       backHref={backHrefFrom(from, tab)}

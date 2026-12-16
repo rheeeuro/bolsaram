@@ -9,7 +9,7 @@
  *
  * 주선자가 대행 중이면 바로 반영한다. 판단이 이미 그 자리에서 이루어졌다.
  */
-import { DomainError, resolveTransition } from "@bolsaram/domain";
+import { DomainError, assertNotResting, resolveTransition } from "@bolsaram/domain";
 import { rejectMatchRequestSchema, type MatchIntentKind } from "@bolsaram/schemas";
 import { writeAudit } from "@/server/audit";
 import { asMember } from "@/server/http/context";
@@ -17,6 +17,7 @@ import { scheduleDispatch } from "@/server/notify/dispatch";
 import { ok, route } from "@/server/http/respond";
 import { actorFor, findById, transition } from "@/server/repo/matches";
 import { createIntent } from "@/server/repo/match-intents";
+import { profileStatusOf } from "@/server/repo/profiles";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,9 @@ export const POST = route(async (request: Request, { params }: Params) => {
       scheduleDispatch();
       return ok({ pending: false, id: updated.id, status: updated.status });
     }
+
+    // 쉬는 중이면 주선자가 이 답을 볼 수 없다. 대행은 바로 반영되므로 막지 않는다.
+    assertNotResting(await profileStatusOf(sql, viewer.profileId));
 
     // 지금 가능한 전이인지 미리 판정한다 — 「확인 중」으로 뒀다가 주선자가 승인할
     // 때 비로소 막히면 안 된다. 여기서는 적용하지 않고 판정만 한다.

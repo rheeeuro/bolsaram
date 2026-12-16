@@ -69,10 +69,13 @@ const EMPTY_COPY: Record<string, { title: string; description: string }> = {
 export function SignalTabs({
   initialTab,
   groups,
+  resting,
 }: {
   /** 주소로 고른 탭. 없으면 받은 → 이어짐 → 보낸 순서로 내용이 있는 첫 탭을 연다. */
   initialTab: string | null;
   groups: Record<string, SignalItem[]>;
+  /** 본인이 비활성인가. 쉬는 동안은 답과 취소를 보내지 못해 버튼 대신 안내를 둔다. */
+  resting: boolean;
 }) {
   const [direction, setDirection] = useState(() => {
     if (initialTab && TABS.some((tab) => tab.key === initialTab)) return initialTab;
@@ -128,6 +131,12 @@ export function SignalTabs({
         role="tabpanel"
         aria-labelledby={`signal-tab-${direction}`}
       >
+        {resting ? (
+          <p className="mb-2.5 rounded-xl bg-[var(--color-ivory-100)] px-4 py-3 text-[12.5px] leading-relaxed text-[var(--color-ink-700)]">
+            지금은 쉬는 중입니다. 그동안 마음 보내기와 답하기는 멈춥니다. 다시 시작하려면
+            주선자에게 알려주세요.
+          </p>
+        ) : null}
         {items.length === 0 ? (
           <Empty
             {...(EMPTY_COPY[direction] ?? EMPTY_COPY.incoming!)}
@@ -145,7 +154,13 @@ export function SignalTabs({
         ) : (
           <ul className="flex flex-col gap-2.5 pb-8">
             {items.map((item, index) => (
-              <SignalRow key={item.id} item={item} direction={direction} index={index} />
+              <SignalRow
+                key={item.id}
+                item={item}
+                direction={direction}
+                index={index}
+                resting={resting}
+              />
             ))}
           </ul>
         )}
@@ -158,10 +173,12 @@ function SignalRow({
   item,
   direction,
   index,
+  resting,
 }: {
   item: SignalItem;
   direction: string;
   index: number;
+  resting: boolean;
 }) {
   const router = useRouter();
   // RLS 로 걸러졌거나 지워진 프로필은 갈 곳이 없다. 예전에는 `#` 을 넣어
@@ -172,6 +189,7 @@ function SignalRow({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [moment, setMoment] = useState<MomentVariant | null>(null);
+  const answerable = item.status === "REQUESTED" && !item.pendingKind && !resting;
 
   async function act(action: "accept" | "reject" | "cancel") {
     setBusy(true);
@@ -270,7 +288,7 @@ function SignalRow({
             </p>
           ) : null}
 
-          {direction === "incoming" && item.status === "REQUESTED" && !item.pendingKind ? (
+          {direction === "incoming" && answerable ? (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button disabled={busy} onClick={() => void act("accept")}>
                 수락하기
@@ -287,7 +305,7 @@ function SignalRow({
             </div>
           ) : null}
 
-          {direction === "outgoing" && item.status === "REQUESTED" && !item.pendingKind ? (
+          {direction === "outgoing" && answerable ? (
             <div className="mt-3">
               <ConfirmButton
                 label="신청 취소"

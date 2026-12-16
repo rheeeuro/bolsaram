@@ -19,9 +19,10 @@ import {
   type Gender,
   type MatchIntentKind,
   type MatchRequestStatus,
+  type ProfileStatus,
 } from "@bolsaram/schemas";
 import { DomainError } from "./errors";
-import { assertOppositeGender } from "./visibility";
+import { assertOppositeGender, isDiscoverable } from "./visibility";
 
 export type MatchAction = "accept" | "reject" | "cancel" | "close" | "withdraw";
 
@@ -96,6 +97,22 @@ export function resolveTransition(input: {
   return { from: input.current, to: rule.to };
 }
 
+/** 비활성인 분이 무언가를 보내려 할 때의 문구. 다시 시작하는 길을 함께 말한다. */
+export const RESTING_MESSAGE =
+  "지금은 쉬는 중(비활성)이라 보낼 수 없습니다. 다시 시작하려면 주선자에게 알려주세요.";
+
+/**
+ * 쉬는 중이면 새 요청을 내지 못한다.
+ *
+ * 비활성인 분이 낀 요청은 주선자의 신청 화면에 나오지 않는다. 받아 두면 멤버는
+ * 「주선자 확인 중」만 보고 주선자는 확인할 것을 찾지 못한다.
+ */
+export function assertNotResting(status: ProfileStatus | null | undefined): void {
+  if (status && !isDiscoverable({ status })) {
+    throw new DomainError("INVALID_STATE", RESTING_MESSAGE);
+  }
+}
+
 /**
  * 신청 생성 전 검사. 자기 자신/활성 중복은 금지(설계문서 §4).
  *
@@ -114,10 +131,14 @@ export function assertCanCreateRequest(input: {
   /** 두 사람의 성별. 이성 사이에만 신청이 성립한다. */
   requesterGender?: Gender | null;
   targetGender?: Gender | null;
+  /** 신청하는 쪽의 상태. 비활성이면 상대가 누구든 보내지 못한다. */
+  requesterStatus?: ProfileStatus | null;
 }): void {
   if (input.requesterProfileId === input.targetProfileId) {
     throw new DomainError("VALIDATION", "자기 자신에게는 신청할 수 없습니다.");
   }
+  // 관계보다 먼저 본다 — 쉬는 중이라는 답이 상대와의 관계를 드러내지 않는다.
+  assertNotResting(input.requesterStatus);
   // 목록·상세에서 이미 걸러지지만 여기서도 본다 — 주소를 아는 상대에게 요청만
   // 따로 넣는 경로가 있고, 주선자가 승인하는 시점에 다시 이 판정을 지난다.
   if (input.requesterGender && input.targetGender) {

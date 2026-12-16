@@ -33,6 +33,7 @@ export function ProfileDetail({
   profile,
   isSelf,
   canRequest,
+  resting,
   existing,
   relation,
   backHref,
@@ -40,6 +41,8 @@ export function ProfileDetail({
   profile: ProfileDetailView;
   isSelf: boolean;
   canRequest: boolean;
+  /** 보는 멤버 자신이 비활성인가. 쉬는 동안은 마음을 보내지 못한다. */
+  resting: boolean;
   existing: Existing;
   relation: Relation;
   backHref: string;
@@ -304,6 +307,11 @@ export function ProfileDetail({
         </p>
       ) : (
         <div className="sticky bottom-[var(--member-bottom)] z-20 mt-10 border-t border-[var(--surface-border)] bg-white/95 px-5 py-3 backdrop-blur">
+          {resting && canRequest && !existing ? (
+            <p className="mx-auto mb-2 max-w-2xl text-[12.5px] text-[var(--color-ink-600)]">
+              쉬는 동안은 마음을 보낼 수 없습니다. 다시 시작하려면 주선자에게 알려주세요.
+            </p>
+          ) : null}
           <div className="mx-auto flex max-w-2xl gap-2">
             <Button
               variant="secondary"
@@ -327,6 +335,7 @@ export function ProfileDetail({
             <RequestAction
               existing={existing}
               canRequest={canRequest}
+              resting={resting}
               relation={relation}
               onOpen={() => setModalOpen(true)}
             />
@@ -360,11 +369,13 @@ export function ProfileDetail({
 function RequestAction({
   existing,
   canRequest,
+  resting,
   relation,
   onOpen,
 }: {
   existing: Existing;
   canRequest: boolean;
+  resting: boolean;
   relation: Relation;
   onOpen: () => void;
 }) {
@@ -403,6 +414,14 @@ function RequestAction({
     return (
       <Button variant="secondary" size="lg" className="flex-[1.4]" disabled>
         주선자 확인 중
+      </Button>
+    );
+  }
+  // 관계보다 먼저 본다 — 쉬는 동안은 상대가 누구든 같은 버튼이다.
+  if (resting) {
+    return (
+      <Button variant="secondary" size="lg" className="flex-[1.4]" disabled>
+        지금은 쉬는 중이에요
       </Button>
     );
   }

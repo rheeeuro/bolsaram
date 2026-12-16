@@ -731,3 +731,12 @@ export async function findAdminProfiles(
         : null,
   };
 }
+
+/** 프로필의 현재 상태. 보이지 않는 프로필이면 null 이다. */
+export async function profileStatusOf(sql: Sql, id: string): Promise<ProfileStatus | null> {
+  const result = await sql.query<{ status: ProfileStatus }>(
+    `SELECT status FROM profiles WHERE id = $1`,
+    [id],
+  );
+  return result.rows[0]?.status ?? null;
+}

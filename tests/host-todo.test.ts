@@ -11,12 +11,13 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closePools, withOwner, withRls, type RlsContext } from "@bolsaram/db";
+import { RESTING_MESSAGE } from "@bolsaram/domain";
 import { countHostTodo } from "../apps/web/src/server/repo/host-todo";
 import {
   listDeclinedIntents,
   listPendingIntents,
 } from "../apps/web/src/server/repo/match-intents";
-import { listForAdmin } from "../apps/web/src/server/repo/matches";
+import { assertRequestable, listForAdmin } from "../apps/web/src/server/repo/matches";
 import { runTag } from "./tags";
 
 const TAG = runTag("todo");
@@ -221,6 +222,15 @@ describe("비활성인 분이 낀 신청", () => {
 
     await setStatus(peerFirstId, "ACTIVE");
     expect(await seen()).toEqual(everything);
+  });
+
+  it("비활성인 분은 새로 마음을 보낼 수 없다 — 주선자가 볼 수 없는 신청을 만들지 않는다", async () => {
+    const send = () => withRls(owner, (sql) => assertRequestable(sql, ownerFirstId, peerFirstId));
+
+    await expect(send()).resolves.toBeUndefined();
+    await setStatus(ownerFirstId, "INACTIVE");
+    await expect(send()).rejects.toThrow(RESTING_MESSAGE);
+    await setStatus(ownerFirstId, "ACTIVE");
   });
 
   it("내 멤버가 비활성이면 그분의 것만 빠진다", async () => {

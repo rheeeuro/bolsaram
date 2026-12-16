@@ -8,7 +8,7 @@ import {
   type SignalDirection,
 } from "@/server/repo/matches";
 import { listPendingIntentsForProfile } from "@/server/repo/match-intents";
-import { findProfilesByIds } from "@/server/repo/profiles";
+import { findProfilesByIds, profileStatusOf } from "@/server/repo/profiles";
 import { toCardView } from "@/server/views/profile-view";
 import { SignalTabs } from "@/components/member/signal-tabs";
 import { MemberHeader } from "@/components/member/member-header";
@@ -41,7 +41,7 @@ export default async function SignalsPage({
   }
 
   const profileId = viewer.profileId;
-  const groups = await withRls(rlsContextOf(viewer), async (sql) => {
+  const { groups, resting } = await withRls(rlsContextOf(viewer), async (sql) => {
     // 세 방향을 한 번에 읽는다 — 탭 전환은 화면에서 일어나고 서버를 다시 부르지
     // 않는다. 한 사람의 시그널은 세 방향을 합쳐도 적다. 커넥션 하나를 쓰므로
     // 동시에 던지지 않고 차례로 읽는다.
@@ -106,16 +106,21 @@ export default async function SignalsPage({
     });
 
     return {
-      incoming: byDirection.incoming.map(toItem),
-      outgoing: [...fromIntents, ...byDirection.outgoing.map(toItem)],
-      connected: byDirection.connected.map(toItem),
+      groups: {
+        incoming: byDirection.incoming.map(toItem),
+        outgoing: [...fromIntents, ...byDirection.outgoing.map(toItem)],
+        connected: byDirection.connected.map(toItem),
+      },
+      // 대행 중에 누른 답은 바로 반영되므로 쉬는 분이어도 막지 않는다.
+      resting:
+        !viewer.actingProfileId && (await profileStatusOf(sql, profileId)) === "INACTIVE",
     };
   });
 
   return (
     <PageShell>
       {/* 탭을 고르고 들어온 것이 아니면 내용이 있는 탭부터 연다. */}
-      <SignalTabs initialTab={tab ? direction : null} groups={groups} />
+      <SignalTabs initialTab={tab ? direction : null} groups={groups} resting={resting} />
     </PageShell>
   );
 }

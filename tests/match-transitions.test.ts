@@ -4,6 +4,7 @@ import {
   CANNOT_REQUEST_MESSAGE,
   DomainError,
   allowedActions,
+  RESTING_MESSAGE,
   assertCanCreateRequest,
   assertCanHide,
   isActiveStatus,
@@ -114,6 +115,27 @@ describe("assertCanCreateRequest", () => {
     expect(() =>
       assertCanCreateRequest({ requesterProfileId: "a", targetProfileId: "a" }),
     ).toThrowError(/자기 자신/);
+  });
+
+  it("쉬는 중이면 상대와의 관계와 상관없이 같은 말로 막는다", () => {
+    for (const relation of [{}, { hiddenBetween: true }, { rejectedBetween: true }]) {
+      const error = catchError(() =>
+        assertCanCreateRequest({
+          requesterProfileId: "a",
+          targetProfileId: "b",
+          requesterStatus: "INACTIVE",
+          ...relation,
+        }),
+      );
+      expect((error as DomainError).message).toBe(RESTING_MESSAGE);
+    }
+    expect(() =>
+      assertCanCreateRequest({
+        requesterProfileId: "a",
+        targetProfileId: "b",
+        requesterStatus: "ACTIVE",
+      }),
+    ).not.toThrow();
   });
 
   it("활성 신청이 있으면 중복 신청을 막는다", () => {
